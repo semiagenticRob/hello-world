@@ -8,12 +8,13 @@ import { useSavedSales } from '../../hooks/useSavedSales';
 import { getSaleById } from '../../lib/salesApi';
 import { Sale } from '../../types';
 import { getSaleStatus, formatDate } from '../../lib/dates';
+import { partitionSavedSales } from '../../lib/savedPurge';
 import { colors, fonts, fontSize, spacing, radii, shadows } from '../../lib/theme';
 
 export default function SavedScreen() {
   const router = useRouter();
   const navigation = useNavigation();
-  const { savedSales, toggleSave } = useSavedSales();
+  const { savedSales, toggleSave, removeSavedBatch } = useSavedSales();
   const [salesData, setSalesData] = useState<(Sale & { savedAt: string })[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -45,18 +46,26 @@ export default function SavedScreen() {
         setLoading(true);
         setFetchError(false);
         try {
+          const ids = savedSales.map((s) => s.saleId);
+          const savedAtById = new Map(savedSales.map((s) => [s.saleId, s.savedAt]));
           const fetched = await Promise.all(
-            savedSales.map(async (saved) => {
+            ids.map(async (id) => {
               try {
-                const sale = await getSaleById(saved.saleId);
-                return sale ? { ...sale, savedAt: saved.savedAt } : null;
+                const sale = await getSaleById(id);
+                if (!sale) return null;
+                return { ...sale, savedAt: savedAtById.get(id) ?? new Date().toISOString() };
               } catch {
                 return null;
               }
             })
           );
-          if (!cancelled) {
-            setSalesData(fetched.filter((s): s is Sale & { savedAt: string } => s !== null));
+          if (cancelled) return;
+
+          const { keep, remove } = partitionSavedSales(fetched, ids);
+          setSalesData(keep);
+          if (remove.length > 0) {
+            // Fire-and-forget; storage error is non-critical and UI is already correct
+            removeSavedBatch(remove).catch(() => {});
           }
         } catch {
           if (!cancelled) setFetchError(true);

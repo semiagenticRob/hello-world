@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Tabs, useRouter } from 'expo-router';
 import { Text, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { colors, fonts } from '../../lib/theme';
 import { getLastSearch, setLastSearch, saveLastCoords } from '../../lib/searchState';
-import { getActiveVisit, clearVisit, hasReviewed } from '../../lib/geofenceTracker';
 
 export default function TabLayout() {
   const router = useRouter();
@@ -26,20 +25,6 @@ export default function TabLayout() {
         });
         const { latitude, longitude } = position.coords;
         await saveLastCoords(latitude, longitude);
-
-        // Check for deferred review from a previous geofence visit
-        const visit = await getActiveVisit();
-        if (visit) {
-          const reviewed = await hasReviewed(visit.saleId);
-          if (!reviewed) {
-            // They have an unreviewed visit — navigate to that sale detail
-            // The exit-intercept logic will handle prompting
-            await clearVisit();
-            router.replace(`/sale/${visit.saleId}`);
-            return;
-          }
-          await clearVisit();
-        }
 
         const params = {
           query: '',

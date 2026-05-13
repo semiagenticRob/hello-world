@@ -7,6 +7,7 @@ const STORAGE_KEY = 'estate_helper_saved_sales';
 interface SavedSalesContextValue {
   savedSales: SavedSale[];
   toggleSave: (saleId: string) => Promise<void>;
+  removeSavedBatch: (saleIds: string[]) => Promise<void>;
   isSaved: (saleId: string) => boolean;
   reload: () => Promise<void>;
 }
@@ -49,13 +50,30 @@ export function SavedSalesProvider({ children }: { children: React.ReactNode }) 
     [savedSales]
   );
 
+  const removeSavedBatch = useCallback(
+    async (saleIds: string[]) => {
+      if (saleIds.length === 0) return;
+      const idSet = new Set(saleIds);
+      const updated = savedSales.filter((s) => !idSet.has(s.saleId));
+      if (updated.length === savedSales.length) return;
+
+      setSavedSales(updated);
+      try {
+        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      } catch {
+        // Persist failed — UI state is already updated; storage error is non-critical
+      }
+    },
+    [savedSales]
+  );
+
   const isSaved = useCallback(
     (saleId: string) => savedSales.some((s) => s.saleId === saleId),
     [savedSales]
   );
 
   return (
-    <SavedSalesContext.Provider value={{ savedSales, toggleSave, isSaved, reload }}>
+    <SavedSalesContext.Provider value={{ savedSales, toggleSave, removeSavedBatch, isSaved, reload }}>
       {children}
     </SavedSalesContext.Provider>
   );

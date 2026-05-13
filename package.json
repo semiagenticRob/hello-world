@@ -36,10 +36,14 @@
     "react-native-webview": "13.16.0"
   },
   "devDependencies": {
+    "@testing-library/jest-native": "^5.4.3",
+    "@testing-library/react-native": "^13.3.3",
     "@types/jest": "^30.0.0",
     "@types/react": "~19.2.2",
     "jest": "^30.3.0",
+    "jest-expo": "^55.0.17",
     "patch-package": "^8.0.0",
+    "react-test-renderer": "^19.2.4",
     "ts-jest": "^29.4.6",
     "typescript": "~5.9.2"
   },

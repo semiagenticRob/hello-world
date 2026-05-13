@@ -180,7 +180,7 @@ export default function HomeScreen() {
         />
         <Text style={styles.onboardTitle}>Find quality estate sales near you</Text>
         <Text style={styles.onboardSubtitle}>
-          Share your location to discover sales nearby and help other attendees with reviews
+          We use your location to show estate sales near you. Tap Continue to allow location access.
         </Text>
         <Pressable
           style={styles.shareBtn}
@@ -190,11 +190,8 @@ export default function HomeScreen() {
           {requesting ? (
             <ActivityIndicator color={colors.white} />
           ) : (
-            <Text style={styles.shareBtnText}>Share Location</Text>
+            <Text style={styles.shareBtnText}>Continue</Text>
           )}
-        </Pressable>
-        <Pressable onPress={() => setMode('search')} style={styles.skipLink}>
-          <Text style={styles.skipText}>Search by city instead</Text>
         </Pressable>
       </View>
     );
@@ -327,16 +324,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.uiSansMedium,
     fontWeight: '600',
   },
-  skipLink: {
-    marginTop: spacing.base,
-    padding: spacing.sm,
-  },
-  skipText: {
-    fontSize: fontSize.uiCaption,
-    fontFamily: fonts.uiSans,
-    color: colors.accentPrimary,
-  },
-
   // Search
   searchContainer: {
     flex: 1,

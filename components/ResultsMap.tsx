@@ -1,7 +1,7 @@
 import React, { useRef, useCallback, useMemo } from 'react';
 import { View, StyleSheet, ActivityIndicator } from 'react-native';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
-import { SearchResult, SaleScore } from '../types';
+import { SearchResult } from '../types';
 import { colors } from '../lib/theme';
 import { formatDateRange } from '../lib/dates';
 
@@ -13,50 +13,31 @@ interface ResultsMapProps {
   onSalePress: (saleId: string) => void;
   isSaved: (saleId: string) => boolean;
   onToggleSave: (saleId: string) => void;
-  scores?: Map<string, SaleScore>;
-}
-
-function getPinStyle(score: SaleScore | undefined): { color: string; size: number } {
-  if (!score || (score.worthItCount + score.skipItCount) === 0) {
-    return { color: colors.accentPrimary, size: 32 };
-  }
-  const h = score.heatScore;
-  if (h < 0.35) return { color: colors.heatCold, size: 32 };
-  if (h < 0.55) return { color: colors.heatCool, size: 32 };
-  if (h < 0.75) return { color: colors.heatWarm, size: 32 };
-  return { color: colors.heatHot, size: 36 };
 }
 
 function buildMapHtml(
   results: SearchResult[],
   centerLat: number,
   centerLng: number,
-  scores?: Map<string, SaleScore>,
 ): string {
   const markers = JSON.stringify(
     results
       .filter((r) => r.latitude && r.longitude)
       .slice(0, 150)
-      .map((r) => {
-        const score = scores?.get(r.id);
-        const pin = getPinStyle(score);
-        return {
-          id: r.id,
-          lat: r.latitude,
-          lng: r.longitude,
-          title: r.title || 'Estate Sale',
-          city: r.city || '',
-          state: r.state || '',
-          distance: r.distanceMiles,
-          company: r.companyName || '',
-          imageUrl: r.headerImageUrl || r.images?.[0]?.imageUrl || '',
-          startDate: r.startDate,
-          endDate: r.endDate,
-          dateRange: formatDateRange(r.startDate, r.endDate),
-          pinColor: pin.color,
-          pinSize: pin.size,
-        };
-      })
+      .map((r) => ({
+        id: r.id,
+        lat: r.latitude,
+        lng: r.longitude,
+        title: r.title || 'Estate Sale',
+        city: r.city || '',
+        state: r.state || '',
+        distance: r.distanceMiles,
+        company: r.companyName || '',
+        imageUrl: r.headerImageUrl || r.images?.[0]?.imageUrl || '',
+        startDate: r.startDate,
+        endDate: r.endDate,
+        dateRange: formatDateRange(r.startDate, r.endDate),
+      }))
   );
 
   return `<!DOCTYPE html>
@@ -160,10 +141,10 @@ function buildMapHtml(
   var bounds = [];
 
   markers.forEach(function(m) {
-    var s = m.pinSize || 32;
+    var s = 32;
     var icon = L.divIcon({
       className: '',
-      html: '<div class="sale-marker" style="background:' + m.pinColor + ';width:' + s + 'px;height:' + s + 'px"><span class="sale-marker-inner">★</span></div>',
+      html: '<div class="sale-marker"><span class="sale-marker-inner">★</span></div>',
       iconSize: [s, s],
       iconAnchor: [s/2, s],
       popupAnchor: [0, -s - 2]
@@ -215,7 +196,6 @@ export function ResultsMap({
   onSalePress,
   isSaved,
   onToggleSave,
-  scores,
 }: ResultsMapProps) {
   const webViewRef = useRef<WebView>(null);
   const isSavedRef = useRef(isSaved);
@@ -257,8 +237,8 @@ export function ResultsMap({
   );
 
   const html = useMemo(
-    () => buildMapHtml(results, centerLat, centerLng, scores),
-    [results, centerLat, centerLng, scores]
+    () => buildMapHtml(results, centerLat, centerLng),
+    [results, centerLat, centerLng]
   );
 
   return (

@@ -4,11 +4,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SaleCard } from '../../components/SaleCard';
 import { ResultsMap } from '../../components/ResultsMap';
-import { HeatLegend } from '../../components/HeatLegend';
 import { useSavedSales } from '../../hooks/useSavedSales';
 import { searchSales } from '../../lib/salesApi';
-import { getSaleScores } from '../../lib/communityApi';
-import { DateRange, SearchResult, SaleScore } from '../../types';
+import { DateRange, SearchResult } from '../../types';
 import { colors, fonts, fontSize, spacing, radii } from '../../lib/theme';
 
 const DATE_RANGE_LABELS: Partial<Record<DateRange, string>> = {
@@ -34,7 +32,6 @@ export default function ResultsScreen() {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [scores, setScores] = useState<Map<string, SaleScore>>(new Map());
   const [viewMode, setViewMode] = useState<'list' | 'map'>(
     params.viewMode === 'list' ? 'list' : 'map'
   );
@@ -59,14 +56,7 @@ export default function ResultsScreen() {
       stateCode: params.statewide || undefined,
     })
       .then((data) => {
-        if (!cancelled) {
-          setResults(data);
-          if (data.length > 0) {
-            getSaleScores(data.map((s) => s.id)).then((s) => {
-              if (!cancelled) setScores(s);
-            }).catch(() => {});
-          }
-        }
+        if (!cancelled) setResults(data);
       })
       .catch(() => {
         if (!cancelled) setError('Could not load results. Please try again.');
@@ -127,8 +117,6 @@ export default function ResultsScreen() {
         ))}
       </ScrollView>
 
-      {!loading && results.length > 0 && <HeatLegend />}
-
       {loading ? (
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={colors.accentPrimary} />
@@ -175,7 +163,6 @@ export default function ResultsScreen() {
           onSalePress={(id) => router.push(`/sale/${id}`)}
           isSaved={isSaved}
           onToggleSave={toggleSave}
-          scores={scores}
         />
       ) : (
         <FlatList
