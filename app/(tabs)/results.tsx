@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, FlatList, ScrollView, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -12,6 +12,7 @@ import { colors, fonts, fontSize, spacing, radii } from '../../lib/theme';
 const DATE_RANGE_LABELS: Partial<Record<DateRange, string>> = {
   today: 'Today',
   tomorrow: 'Tomorrow',
+  thisweekend: 'This Weekend',
   thisweek: 'This Week',
   all: 'All Dates',
 };
@@ -42,11 +43,14 @@ export default function ResultsScreen() {
   const hasQuery = Boolean(params.query?.trim());
   const radius = parseInt(params.radius || '100', 10);
 
-  useEffect(() => {
-    let cancelled = false;
+  const activeSignalRef = useRef<{ cancelled: boolean } | null>(null);
+
+  const performSearch = useCallback(() => {
+    if (activeSignalRef.current) activeSignalRef.current.cancelled = true;
+    const signal = { cancelled: false };
+    activeSignalRef.current = signal;
     setLoading(true);
     setError(null);
-
     searchSales({
       query: params.query || '',
       latitude: parseFloat(params.latitude || '39.7392'),
@@ -56,17 +60,22 @@ export default function ResultsScreen() {
       stateCode: params.statewide || undefined,
     })
       .then((data) => {
-        if (!cancelled) setResults(data);
+        if (!signal.cancelled) setResults(data);
       })
       .catch(() => {
-        if (!cancelled) setError('Could not load results. Please try again.');
+        if (!signal.cancelled) setError('Could not load results. Please try again.');
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!signal.cancelled) setLoading(false);
       });
+  }, [params.query, params.latitude, params.longitude, params.statewide, radius, dateRange]);
 
-    return () => { cancelled = true; };
-  }, [params.query, params.latitude, params.longitude, radius, dateRange]);
+  useEffect(() => {
+    performSearch();
+    return () => {
+      if (activeSignalRef.current) activeSignalRef.current.cancelled = true;
+    };
+  }, [performSearch]);
 
   return (
     <View style={styles.container}>
@@ -125,24 +134,7 @@ export default function ResultsScreen() {
         <View style={styles.centered}>
           <Ionicons name="cloud-offline-outline" size={48} color={colors.textSecondary} style={{ marginBottom: spacing.base }} />
           <Text style={styles.emptyText}>{error}</Text>
-          <Pressable
-            style={styles.retryButton}
-            onPress={() => {
-              setError(null);
-              setLoading(true);
-              searchSales({
-                query: params.query || '',
-                latitude: parseFloat(params.latitude || '39.7392'),
-                longitude: parseFloat(params.longitude || '-104.9903'),
-                radiusMiles: radius,
-                dateRange,
-                stateCode: params.statewide || undefined,
-              })
-                .then(setResults)
-                .catch(() => setError('Could not load results. Please try again.'))
-                .finally(() => setLoading(false));
-            }}
-          >
+          <Pressable style={styles.retryButton} onPress={() => performSearch()}>
             <Text style={styles.retryText}>Try Again</Text>
           </Pressable>
         </View>
@@ -163,6 +155,7 @@ export default function ResultsScreen() {
           onSalePress={(id) => router.push(`/sale/${id}`)}
           isSaved={isSaved}
           onToggleSave={toggleSave}
+          onSwitchToList={() => setViewMode('list')}
         />
       ) : (
         <FlatList

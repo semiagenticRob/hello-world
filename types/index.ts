@@ -36,7 +36,9 @@ export interface SearchQuery {
 
 export type DateRange = 'today' | 'tomorrow' | 'thisweekend' | 'thisweek' | 'all';
 
-export interface SearchResult extends Sale {
+export interface SearchResult extends Omit<Sale, 'latitude' | 'longitude'> {
+  latitude: number | null;
+  longitude: number | null;
   distanceMiles: number;
   matchPercent: number;
   headerImageUrl?: string;
@@ -45,5 +47,4 @@ export interface SearchResult extends Sale {
 export interface SavedSale {
   saleId: string;
   savedAt: string;
-  remindAt?: string;
 }

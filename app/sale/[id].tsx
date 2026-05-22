@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,7 +7,7 @@ import {
   Pressable,
   Linking,
   ActivityIndicator,
-  Dimensions,
+  useWindowDimensions,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,12 +26,14 @@ export default function SaleDetailScreen() {
   const { toggleSave, isSaved } = useSavedSales();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const gridItemWidth = (windowWidth - 40 - 8) / 2;
 
   const [sale, setSale] = useState<Sale | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
-  const fetchSale = () => {
+  const fetchSale = useCallback(() => {
     if (!id) return;
     setLoading(true);
     setError(false);
@@ -39,11 +41,11 @@ export default function SaleDetailScreen() {
       .then(setSale)
       .catch(() => setError(true))
       .finally(() => setLoading(false));
-  };
+  }, [id]);
 
   useEffect(() => {
     fetchSale();
-  }, [id]);
+  }, [fetchSale]);
 
 
   if (loading) {
@@ -168,7 +170,7 @@ export default function SaleDetailScreen() {
               <Text style={styles.sectionTitle}>Images</Text>
               <View style={styles.imageGrid}>
                 {sale.images.map((img) => (
-                  <View key={img.id} style={styles.imageGridItem}>
+                  <View key={img.id} style={[styles.imageGridItem, { width: gridItemWidth }]}>
                     <Image
                       source={{ uri: img.imageUrl }}
                       style={styles.gridImage}
@@ -404,7 +406,6 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   imageGridItem: {
-    width: (Dimensions.get('window').width - 40 - 8) / 2,
     aspectRatio: 1,
     borderRadius: radii.button,
     overflow: 'hidden',

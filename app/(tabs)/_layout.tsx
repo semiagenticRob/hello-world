@@ -81,12 +81,12 @@ export default function TabLayout() {
       />
       <Tabs.Screen
         name="mapview"
-        listeners={({ navigation }) => ({
+        listeners={() => ({
           tabPress: (e) => {
             const last = getLastSearch();
             if (last) {
               e.preventDefault();
-              navigation.navigate('results', { ...last, viewMode: 'map' });
+              router.push({ pathname: '/results', params: { ...last, viewMode: 'map' } });
             }
           },
         })}

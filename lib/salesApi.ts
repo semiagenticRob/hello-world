@@ -17,8 +17,8 @@ interface SearchRow {
   city: string;
   state: string;
   zip_code: string;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   start_date: string;
   end_date: string;
   description: string;
@@ -203,8 +203,8 @@ async function searchByState(params: {
       city: row.city,
       state: row.state,
       zipCode: row.zip_code,
-      latitude: row.latitude ?? 0,
-      longitude: row.longitude ?? 0,
+      latitude: row.latitude,
+      longitude: row.longitude,
       startDate: row.start_date,
       endDate: row.end_date,
       description: row.description,

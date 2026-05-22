@@ -6,6 +6,7 @@ import { useFonts, CormorantGaramond_500Medium } from '@expo-google-fonts/cormor
 import { Lora_400Regular } from '@expo-google-fonts/lora';
 import { DMSans_400Regular, DMSans_500Medium } from '@expo-google-fonts/dm-sans';
 import { colors, fonts } from '../lib/theme';
+import { loadLastSearch } from '../lib/searchState';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -66,6 +67,7 @@ export default function RootLayout() {
     console.log('[Estate Helper] SUPABASE_URL defined:', typeof process.env.EXPO_PUBLIC_SUPABASE_URL, process.env.EXPO_PUBLIC_SUPABASE_URL ? 'length=' + process.env.EXPO_PUBLIC_SUPABASE_URL.length : 'MISSING');
     console.log('[Estate Helper] SUPABASE_ANON_KEY defined:', typeof process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY, process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ? 'length=' + process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY.length : 'MISSING');
     console.log('[Estate Helper] Platform:', Platform.OS, Platform.Version);
+    loadLastSearch();
   }, []);
 
   const [fontsLoaded] = useFonts({

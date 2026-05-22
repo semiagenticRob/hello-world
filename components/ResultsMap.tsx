@@ -1,8 +1,9 @@
-import React, { useRef, useCallback, useMemo } from 'react';
-import { View, StyleSheet, ActivityIndicator } from 'react-native';
+import React, { useRef, useCallback, useMemo, useState, useEffect } from 'react';
+import { View, Text, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { WebView, WebViewMessageEvent } from 'react-native-webview';
 import { SearchResult } from '../types';
-import { colors } from '../lib/theme';
+import { colors, fonts, fontSize, spacing, radii } from '../lib/theme';
 import { formatDateRange } from '../lib/dates';
 
 interface ResultsMapProps {
@@ -13,7 +14,10 @@ interface ResultsMapProps {
   onSalePress: (saleId: string) => void;
   isSaved: (saleId: string) => boolean;
   onToggleSave: (saleId: string) => void;
+  onSwitchToList?: () => void;
 }
+
+type LocatedResult = SearchResult & { latitude: number; longitude: number };
 
 function buildMapHtml(
   results: SearchResult[],
@@ -22,7 +26,7 @@ function buildMapHtml(
 ): string {
   const markers = JSON.stringify(
     results
-      .filter((r) => r.latitude && r.longitude)
+      .filter((r): r is LocatedResult => r.latitude != null && r.longitude != null)
       .slice(0, 150)
       .map((r) => ({
         id: r.id,
@@ -110,10 +114,27 @@ function buildMapHtml(
 </head>
 <body>
 <div id="map"></div>
+<script>
+  window.__mapLibsTimer = null;
+  function __postMapError(reason) {
+    try {
+      window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'mapError', reason: String(reason || 'unknown') }));
+    } catch (e) {}
+  }
+  window.addEventListener('error', function(e) {
+    var src = e && e.target && (e.target.src || e.target.href);
+    if (src) __postMapError('resource:' + src);
+  }, true);
+  window.__mapLibsTimer = setTimeout(function() {
+    if (typeof L === 'undefined' || !L.markerClusterGroup) __postMapError('libs-missing');
+  }, 8000);
+</script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
 (function() {
+  try {
+  if (window.__mapLibsTimer) { clearTimeout(window.__mapLibsTimer); window.__mapLibsTimer = null; }
   var map = L.map('map', {
     zoomControl: false,
     attributionControl: true
@@ -182,6 +203,9 @@ function buildMapHtml(
       map.fitBounds(bounds, { padding: [40, 40], maxZoom: 14 });
     }
   }
+  } catch (err) {
+    __postMapError(err && err.message ? err.message : err);
+  }
 })();
 </script>
 </body>
@@ -196,10 +220,12 @@ export function ResultsMap({
   onSalePress,
   isSaved,
   onToggleSave,
+  onSwitchToList,
 }: ResultsMapProps) {
   const webViewRef = useRef<WebView>(null);
   const isSavedRef = useRef(isSaved);
   isSavedRef.current = isSaved;
+  const [hasError, setHasError] = useState(false);
 
   const handleLoad = useCallback(() => {
     const savedIds = results.filter((r) => isSavedRef.current(r.id)).map((r) => r.id);
@@ -228,6 +254,9 @@ export function ResultsMap({
             })();
             true;
           `);
+        } else if (data.type === 'mapError') {
+          console.warn('[ResultsMap] map error:', data.reason);
+          setHasError(true);
         }
       } catch {
         // ignore malformed messages
@@ -241,6 +270,32 @@ export function ResultsMap({
     [results, centerLat, centerLng]
   );
 
+  useEffect(() => {
+    setHasError(false);
+  }, [html]);
+
+  if (hasError) {
+    return (
+      <View style={styles.errorContainer}>
+        <Ionicons name="map-outline" size={48} color={colors.textSecondary} style={{ marginBottom: spacing.base }} />
+        <Text style={styles.errorTitle}>Map unavailable</Text>
+        <Text style={styles.errorHint}>
+          We couldn't load the map. Check your connection or switch to list view.
+        </Text>
+        <View style={styles.errorActions}>
+          <Pressable style={styles.errorButton} onPress={() => setHasError(false)}>
+            <Text style={styles.errorButtonText}>Try Again</Text>
+          </Pressable>
+          {onSwitchToList && (
+            <Pressable style={[styles.errorButton, styles.errorButtonSecondary]} onPress={onSwitchToList}>
+              <Text style={[styles.errorButtonText, styles.errorButtonTextSecondary]}>Switch to List</Text>
+            </Pressable>
+          )}
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <WebView
@@ -250,6 +305,9 @@ export function ResultsMap({
         originWhitelist={['*']}
         onMessage={handleMessage}
         onLoad={handleLoad}
+        onError={() => setHasError(true)}
+        onHttpError={() => setHasError(true)}
+        onRenderProcessGone={() => setHasError(true)}
         javaScriptEnabled
         domStorageEnabled
         startInLoadingState
@@ -280,5 +338,50 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: colors.backgroundPrimary,
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: colors.backgroundPrimary,
+    padding: spacing.xl,
+  },
+  errorTitle: {
+    fontSize: 18,
+    fontFamily: fonts.bodySerif,
+    color: colors.textPrimary,
+    marginBottom: spacing.sm,
+    textAlign: 'center',
+  },
+  errorHint: {
+    fontSize: fontSize.uiButton,
+    color: colors.textSecondary,
+    fontFamily: fonts.uiSans,
+    textAlign: 'center',
+    marginBottom: spacing.base,
+  },
+  errorActions: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  errorButton: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    backgroundColor: colors.accentPrimary,
+    borderRadius: radii.button,
+  },
+  errorButtonSecondary: {
+    backgroundColor: 'transparent',
+    borderWidth: 1.5,
+    borderColor: colors.accentSecondary,
+  },
+  errorButtonText: {
+    color: colors.white,
+    fontFamily: fonts.uiSansMedium,
+    fontWeight: '500',
+    fontSize: fontSize.uiButton,
+  },
+  errorButtonTextSecondary: {
+    color: colors.accentSecondary,
   },
 });
