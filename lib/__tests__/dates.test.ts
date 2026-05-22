@@ -190,30 +190,6 @@ describe('getDateBounds', () => {
     expect(fmt(endDate)).toBe('2025-06-19');
   });
 
-  it('"thisweekend" returns Saturday and Sunday', () => {
-    const { startDate, endDate } = getDateBounds('thisweekend', wednesday);
-    // Wednesday June 18 → Saturday June 21, Sunday June 22
-    expect(startDate.getDay()).toBe(6); // Saturday
-    expect(endDate.getDay()).toBe(0);   // Sunday
-    expect(fmt(startDate)).toBe('2025-06-21');
-    expect(fmt(endDate)).toBe('2025-06-22');
-  });
-
-  it('"thisweekend" on Saturday returns this Saturday and Sunday', () => {
-    const saturday = new Date(2025, 5, 21, 10, 0, 0);
-    const { startDate, endDate } = getDateBounds('thisweekend', saturday);
-    expect(fmt(startDate)).toBe('2025-06-21');
-    expect(fmt(endDate)).toBe('2025-06-22');
-  });
-
-  it('"thisweekend" on Sunday returns next Saturday and Sunday', () => {
-    const sunday = new Date(2025, 5, 22, 10, 0, 0);
-    const { startDate, endDate } = getDateBounds('thisweekend', sunday);
-    // Sunday → next Saturday is 6 days away
-    expect(fmt(startDate)).toBe('2025-06-28');
-    expect(fmt(endDate)).toBe('2025-06-29');
-  });
-
   it('"thisweek" returns today + 6 days', () => {
     const { startDate, endDate } = getDateBounds('thisweek', wednesday);
     expect(fmt(startDate)).toBe('2025-06-18');

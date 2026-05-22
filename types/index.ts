@@ -34,7 +34,7 @@ export interface SearchQuery {
   dateRange: DateRange;
 }
 
-export type DateRange = 'today' | 'tomorrow' | 'thisweekend' | 'thisweek' | 'all';
+export type DateRange = 'today' | 'tomorrow' | 'thisweek' | 'all';
 
 export interface SearchResult extends Omit<Sale, 'latitude' | 'longitude'> {
   latitude: number | null;

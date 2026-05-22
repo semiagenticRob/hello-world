@@ -23,6 +23,7 @@ function buildMapHtml(
   results: SearchResult[],
   centerLat: number,
   centerLng: number,
+  initialSavedIds: string[],
 ): string {
   const markers = JSON.stringify(
     results
@@ -115,6 +116,18 @@ function buildMapHtml(
 <body>
 <div id="map"></div>
 <script>
+  window.__savedIds = new Set(${JSON.stringify(initialSavedIds)});
+  window.__toggleSavedFromMap = function(id) {
+    var s = window.__savedIds;
+    if (s.has(id)) s.delete(id); else s.add(id);
+    var btn = document.getElementById('save-' + id);
+    if (btn) {
+      var nowSaved = s.has(id);
+      if (nowSaved) { btn.classList.add('saved'); btn.textContent = '★'; }
+      else { btn.classList.remove('saved'); btn.textContent = '☆'; }
+    }
+    try { window.ReactNativeWebView.postMessage(JSON.stringify({ type: 'save', id: id })); } catch (e) {}
+  };
   window.__mapLibsTimer = null;
   function __postMapError(reason) {
     try {
@@ -173,23 +186,24 @@ function buildMapHtml(
 
     var loc = (m.city || '') + ', ' + (m.state || '') + (m.distance > 0 ? ' · ' + m.distance + ' mi' : '');
     var sub = m.company ? m.company + ' · ' + loc : loc;
-
     var imgHtml = m.imageUrl ? '<img class="popup-image" src="' + m.imageUrl + '" />' : '';
-    var popup = L.popup({ className: 'sale-popup', closeButton: true })
-      .setContent(
-        '<div class="popup-wrapper">' +
+    var titleHtml = (m.title || 'Estate Sale').replace(/</g, '&lt;');
+    var subHtml = (sub || '').replace(/</g, '&lt;');
+    var datesHtml = (m.dateRange || '');
+
+    var marker = L.marker([m.lat, m.lng], { icon: icon }).bindPopup(function() {
+      var saved = window.__savedIds.has(m.id);
+      return '<div class="popup-wrapper">' +
           imgHtml +
-          '<button id="save-' + m.id + '" class="popup-save" onclick="window.ReactNativeWebView.postMessage(JSON.stringify({type:\\'save\\',id:\\'' + m.id + '\\'}));">☆</button>' +
+          '<button id="save-' + m.id + '" class="popup-save' + (saved ? ' saved' : '') + '" onclick="__toggleSavedFromMap(\\'' + m.id + '\\')">' + (saved ? '★' : '☆') + '</button>' +
           '<div class="popup-body">' +
-            '<div class="popup-title">' + (m.title || 'Estate Sale').replace(/</g, '&lt;') + '</div>' +
-            '<div class="popup-sub">' + (sub || '').replace(/</g, '&lt;') + '</div>' +
-            '<div class="popup-dates">' + (m.dateRange || '') + '</div>' +
+            '<div class="popup-title">' + titleHtml + '</div>' +
+            '<div class="popup-sub">' + subHtml + '</div>' +
+            '<div class="popup-dates">' + datesHtml + '</div>' +
             '<button class="popup-btn" onclick="window.ReactNativeWebView.postMessage(JSON.stringify({type:\\'navigate\\',id:\\'' + m.id + '\\'}))">View Details</button>' +
           '</div>' +
-        '</div>'
-      );
-
-    var marker = L.marker([m.lat, m.lng], { icon: icon }).bindPopup(popup);
+        '</div>';
+    }, { className: 'sale-popup', closeButton: true });
     cluster.addLayer(marker);
     bounds.push([m.lat, m.lng]);
   });
@@ -223,18 +237,13 @@ export function ResultsMap({
   onSwitchToList,
 }: ResultsMapProps) {
   const webViewRef = useRef<WebView>(null);
-  const isSavedRef = useRef(isSaved);
-  isSavedRef.current = isSaved;
   const [hasError, setHasError] = useState(false);
 
-  const handleLoad = useCallback(() => {
-    const savedIds = results.filter((r) => isSavedRef.current(r.id)).map((r) => r.id);
-    if (savedIds.length === 0) return;
-    const js = savedIds.map((id) =>
-      `var b=document.getElementById('save-${id}');if(b){b.classList.add('saved');b.textContent='★';}`
-    ).join('') + 'true;';
-    webViewRef.current?.injectJavaScript(js);
-  }, [results]);
+  const initialSavedIds = useMemo(
+    () => results.filter((r) => isSaved(r.id)).map((r) => r.id),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [results]
+  );
 
   const handleMessage = useCallback(
     (event: WebViewMessageEvent) => {
@@ -244,16 +253,6 @@ export function ResultsMap({
           onSalePress(data.id);
         } else if (data.type === 'save' && data.id) {
           onToggleSave(data.id);
-          webViewRef.current?.injectJavaScript(`
-            (function() {
-              var btn = document.getElementById('save-${data.id}');
-              if (btn) {
-                var nowSaved = btn.classList.toggle('saved');
-                btn.textContent = nowSaved ? '★' : '☆';
-              }
-            })();
-            true;
-          `);
         } else if (data.type === 'mapError') {
           console.warn('[ResultsMap] map error:', data.reason);
           setHasError(true);
@@ -266,9 +265,20 @@ export function ResultsMap({
   );
 
   const html = useMemo(
-    () => buildMapHtml(results, centerLat, centerLng),
-    [results, centerLat, centerLng]
+    () => buildMapHtml(results, centerLat, centerLng, initialSavedIds),
+    [results, centerLat, centerLng, initialSavedIds]
   );
+
+  // Re-sync the in-WebView saved set when external save state changes
+  // (e.g. user saves from list view, returns from sale detail).
+  const savedSignature = results.map((r) => (isSaved(r.id) ? '1' : '0')).join('');
+  useEffect(() => {
+    const ids = results.filter((r) => isSaved(r.id)).map((r) => r.id);
+    webViewRef.current?.injectJavaScript(
+      `if (window.__savedIds) { window.__savedIds = new Set(${JSON.stringify(ids)}); } true;`
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedSignature]);
 
   useEffect(() => {
     setHasError(false);
@@ -304,7 +314,6 @@ export function ResultsMap({
         style={styles.webview}
         originWhitelist={['*']}
         onMessage={handleMessage}
-        onLoad={handleLoad}
         onError={() => setHasError(true)}
         onHttpError={() => setHasError(true)}
         onRenderProcessGone={() => setHasError(true)}

@@ -12,7 +12,6 @@ import { colors, fonts, fontSize, spacing, radii } from '../../lib/theme';
 const DATE_RANGE_LABELS: Partial<Record<DateRange, string>> = {
   today: 'Today',
   tomorrow: 'Tomorrow',
-  thisweekend: 'This Weekend',
   thisweek: 'This Week',
   all: 'All Dates',
 };
